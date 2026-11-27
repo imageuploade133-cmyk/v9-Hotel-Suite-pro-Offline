@@ -77,7 +77,6 @@ import {
   Layers,
   List,
   Calculator,
-  MoreHorizontal,
   Moon,
   Sun,
 } from 'lucide-react';
@@ -931,7 +930,14 @@ export default function ProtectedLayout({
                         key={item.href}
                         href={item.href}
                         prefetch={false}
-                        onClick={() => setMobileMenuOpen(false)}
+                        onClick={(event) => {
+                          // Route explicitly before dismissing the Radix drawer. This avoids
+                          // mobile pointer/focus handling swallowing the Link transition.
+                          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                          event.preventDefault();
+                          setMobileMenuOpen(false);
+                          router.push(item.href);
+                        }}
                         aria-current={isNavigationItemActive(pathname, item.href) ? 'page' : undefined}
                          data-mobile-nav-active={isNavigationItemActive(pathname, item.href) ? 'true' : undefined}
                         data-mobile-nav-exact={pathname === item.href ? 'true' : undefined}
@@ -1027,13 +1033,10 @@ export default function ProtectedLayout({
                     </TooltipContent>
                 </Tooltip>
                </TooltipProvider>
-              <ZoomControls />
+              <div className="hidden min-[380px]:block"><ZoomControls /></div>
               <NotificationBell />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" className="hidden" aria-label="More header actions">
-                    <MoreHorizontal className="h-5 w-5" />
-                  </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuLabel>Quick Actions</DropdownMenuLabel>
