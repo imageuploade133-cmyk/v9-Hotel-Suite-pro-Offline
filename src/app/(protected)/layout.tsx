@@ -235,11 +235,7 @@ export default function ProtectedLayout({
   const [isCollapsed, setIsCollapsed] = React.useState(false);
   const [showCelebration, setShowCelebration] = React.useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
-  const [pendingMobileNavigation, setPendingMobileNavigation] = React.useState<{
-    href: string;
-    fromPath: string;
-  } | null>(null);
-  const scrollRef = React.useRef<HTMLDivElement>(null);
+    const scrollRef = React.useRef<HTMLDivElement>(null);
   const mobileScrollAreaRef = React.useRef<HTMLDivElement>(null);
 
   const firestore = useFirestore();
@@ -405,66 +401,7 @@ export default function ProtectedLayout({
     };
   }, [mobileMenuOpen, pathname]);
 
-  // Keep the slide menu mounted until the selected route actually changes.
-  // This avoids closing the Radix drawer in the same click that starts a Next.js
-  // client transition, and gives users immediate feedback while the route loads.
-  const handleMobileNavigation = (
-    event: React.MouseEvent<HTMLAnchorElement>,
-    href: string
-  ) => {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey ||
-      event.currentTarget.target === '_blank'
-    ) {
-      return;
-    }
-
-    const currentPath = normalizeNavigationPath(pathname);
-    const targetPath = normalizeNavigationPath(href);
-    if (currentPath === targetPath) {
-      setPendingMobileNavigation(null);
-      setMobileMenuOpen(false);
-      return;
-    }
-
-    setPendingMobileNavigation({ href, fromPath: currentPath });
-  };
-
-  React.useEffect(() => {
-    if (!pendingMobileNavigation) return;
-
-    // Any completed route change (including a permission redirect) means the
-    // menu navigation has progressed. Close the drawer and cancel recovery.
-    if (normalizeNavigationPath(pathname) !== pendingMobileNavigation.fromPath) {
-      setPendingMobileNavigation(null);
-      setMobileMenuOpen(false);
-    }
-  }, [pathname, pendingMobileNavigation]);
-
-  React.useEffect(() => {
-    if (!pendingMobileNavigation) return;
-
-    // Next.js App Router navigation can occasionally remain pending when an
-    // RSC request or client transition stalls. Recover with a document
-    // navigation only if the browser is still on the exact page we left.
-    const timeoutId = window.setTimeout(() => {
-      if (
-        normalizeNavigationPath(window.location.pathname) ===
-        pendingMobileNavigation.fromPath
-      ) {
-        window.location.assign(pendingMobileNavigation.href);
-      }
-    }, 8000);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [pendingMobileNavigation]);
-
-  const handleCopyLink = () => {
+    const handleCopyLink = () => {
     const url = `${window.location.origin}/website`;
     navigator.clipboard.writeText(url);
     toast({
@@ -909,10 +846,7 @@ export default function ProtectedLayout({
           {!isWebsiteStudio && <header className="sticky top-0 z-30 flex h-14 min-w-0 items-center gap-2 border-b bg-background px-2 sm:h-16 sm:gap-4 sm:px-6">
             <Sheet
               open={mobileMenuOpen}
-              onOpenChange={(open) => {
-                setMobileMenuOpen(open);
-                if (!open) setPendingMobileNavigation(null);
-              }}
+              onOpenChange={setMobileMenuOpen}
               disableHistory
             >
               <SheetTrigger asChild>
@@ -997,10 +931,9 @@ export default function ProtectedLayout({
                         key={item.href}
                         href={item.href}
                         prefetch={false}
-                        onClick={(event) => handleMobileNavigation(event, item.href)}
+                        onClick={() => setMobileMenuOpen(false)}
                         aria-current={isNavigationItemActive(pathname, item.href) ? 'page' : undefined}
-                        aria-busy={pendingMobileNavigation?.href === item.href || undefined}
-                        data-mobile-nav-active={isNavigationItemActive(pathname, item.href) ? 'true' : undefined}
+                         data-mobile-nav-active={isNavigationItemActive(pathname, item.href) ? 'true' : undefined}
                         data-mobile-nav-exact={pathname === item.href ? 'true' : undefined}
                         className={cn(
                           "flex min-w-0 items-center gap-3 rounded-xl border px-3 py-3 transition-colors sm:py-2",
@@ -1014,12 +947,7 @@ export default function ProtectedLayout({
                         {item.notificationCount && item.notificationCount > 0 && (
                           <Badge variant={'destructive'} className="ml-auto rounded-full blinking-red-badge">{item.notificationCount}</Badge>
                         )}
-                        {pendingMobileNavigation?.href === item.href ? (
-                          <>
-                            <span className="ml-auto text-xs font-medium">Opening…</span>
-                            <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
-                          </>
-                        ) : isNavigationItemActive(pathname, item.href) ? (
+                        {isNavigationItemActive(pathname, item.href) ? (
                           <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
                         ) : null}
                       </Link>
@@ -1031,7 +959,7 @@ export default function ProtectedLayout({
 
             {(isBranchMode || isGlobalMode) && currentBranch && (
               <div
-                className="flex min-w-0 max-w-[42vw] items-center gap-1.5 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs font-medium text-primary sm:hidden"
+                className="flex min-w-0 max-w-[25vw] shrink items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-1.5 py-1 text-[10px] font-medium text-primary sm:hidden"
                 title={currentBranch.name}
                 aria-label={`Current branch: ${currentBranch.name}`}
               >
@@ -1085,7 +1013,7 @@ export default function ProtectedLayout({
             </div>
 
             <div className="relative ml-auto flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
-               <LanSyncStatusIndicator />
+               <div className="hidden sm:block"><LanSyncStatusIndicator /></div>
                <TooltipProvider>
                 <Tooltip>
                     <TooltipTrigger asChild>
@@ -1103,7 +1031,7 @@ export default function ProtectedLayout({
               <NotificationBell />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-9 w-9 sm:hidden" aria-label="More header actions">
+                  <Button variant="outline" size="icon" className="hidden" aria-label="More header actions">
                     <MoreHorizontal className="h-5 w-5" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -1174,6 +1102,26 @@ export default function ProtectedLayout({
                       <span>Install App</span>
                     </DropdownMenuItem>
                   )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <Link href="/website" target="_blank">
+                      <LinkIcon className="mr-2 h-4 w-4" />
+                      <span>Open Website</span>
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleCopyLink}>
+                    <Copy className="mr-2 h-4 w-4" />
+                    <span>Copy Website URL</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setIsSoundMuted(!isSoundMuted)}>
+                    {isSoundMuted ? <Volume2 className="mr-2 h-4 w-4" /> : <VolumeX className="mr-2 h-4 w-4" />}
+                    <span>{isSoundMuted ? 'Unmute Sounds' : 'Mute Sounds'}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} disabled={!themeMounted}>
+                    {theme === 'dark' ? <Sun className="mr-2 h-4 w-4" /> : <Moon className="mr-2 h-4 w-4" />}
+                    <span>{theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={logout}>
                     <LogOut className="mr-2 h-4 w-4" />
                     <span>Log out</span>
